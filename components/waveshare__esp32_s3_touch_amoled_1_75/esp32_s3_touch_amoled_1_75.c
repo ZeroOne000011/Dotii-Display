@@ -32,7 +32,6 @@ static const char *TAG = "ESP32-S3-Touch-AMOLED-1.75";
 
 static i2c_master_bus_handle_t i2c_handle = NULL; // I2C Handle
 static bool i2c_initialized = false;
-static esp_io_expander_handle_t io_expander = NULL; // IO expander tca9554 handle
 static lv_indev_t *disp_indev = NULL;
 sdmmc_card_t *bsp_sdcard = NULL; // Global uSD card handler
 static esp_lcd_touch_handle_t tp = NULL;
@@ -553,6 +552,7 @@ esp_err_t bsp_spiffs_unmount(void)
 
 esp_err_t bsp_sdcard_mount(void)
 {
+#if BSP_CAPS_SDCARD
     const esp_vfs_fat_sdmmc_mount_config_t mount_config = {
 #ifdef CONFIG_BSP_SD_FORMAT_ON_MOUNT_FAIL
         .format_if_mount_failed = true,
@@ -585,11 +585,18 @@ esp_err_t bsp_sdcard_mount(void)
 #endif
 
     return esp_vfs_fat_sdmmc_mount(BSP_SD_MOUNT_POINT, &host, &slot_config, &mount_config, &bsp_sdcard);
+#else
+    return ESP_ERR_NOT_SUPPORTED;
+#endif
 }
 
 esp_err_t bsp_sdcard_unmount(void)
 {
+#if BSP_CAPS_SDCARD
     return esp_vfs_fat_sdcard_unmount(BSP_SD_MOUNT_POINT, bsp_sdcard);
+#else
+    return ESP_ERR_NOT_SUPPORTED;
+#endif
 }
 
 /**************************************************************************************************
@@ -897,7 +904,7 @@ esp_err_t bsp_touch_new(const bsp_display_cfg_t *cfg, esp_lcd_touch_handle_t *re
     const esp_lcd_touch_config_t tp_cfg = {
         .x_max = BSP_LCD_H_RES,
         .y_max = BSP_LCD_V_RES,
-        .rst_gpio_num = BSP_LCD_TOUCH_RST, // Shared with LCD reset
+        .rst_gpio_num = BSP_LCD_TOUCH_RST,
         .int_gpio_num = BSP_LCD_TOUCH_INT,
         .levels = {
             .reset = 0,
@@ -923,12 +930,17 @@ esp_err_t bsp_touch_new(const bsp_display_cfg_t *cfg, esp_lcd_touch_handle_t *re
  **************************************************************************************************/
 esp_io_expander_handle_t bsp_io_expander_init(void)
 {
+#if BSP_CAPS_IO_EXPANDER
+    static esp_io_expander_handle_t io_expander = NULL;
     BSP_ERROR_CHECK_RETURN_ERR(bsp_i2c_init());
     if (!io_expander)
     {
         BSP_ERROR_CHECK_RETURN_NULL(esp_io_expander_new_i2c_tca9554(i2c_handle, BSP_IO_EXPANDER_I2C_ADDRESS, &io_expander));
     }
     return io_expander;
+#else
+    return NULL;
+#endif
 }
 
 static lv_display_t *bsp_display_lcd_init(const bsp_display_cfg_t *cfg)

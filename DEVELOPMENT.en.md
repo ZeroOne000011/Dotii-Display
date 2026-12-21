@@ -49,6 +49,14 @@ idf.py --version
 idf.py -B .codex/build build
 ```
 
+The default board is the Waveshare ESP32-S3-Touch-AMOLED-1.75. For the **1.75C**, use a separate build directory and configuration file so an existing `sdkconfig` cannot override the board selection.
+
+```powershell
+idf.py -B .codex/build-175c -DSDKCONFIG=.codex/sdkconfig.175c '-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.175c' build
+```
+
+This enables `CONFIG_BSP_WAVESHARE_1_75C` and produces `.codex/build-175c/state_display.bin`. The 1.75C uses GPIO1 for display reset, GPIO2 for touch reset and the AXP2101 for PWR. It skips the TCA9554 and microSD interfaces. Flashing from Management Center 1.2 will reinstall the original 1.75 firmware.
+
 `dependencies.lock`, `sdkconfig.defaults`, and the locked `managed_components/` are build inputs. The project uses `MINIMAL_BUILD`; if local dependencies are removed, restore them through Component Manager using the lock file. Do not alter third-party algorithms to bypass application issues. Recheck local adaptations when updating the BSP.
 
 Management Center development requires Python 3.11+. Windows dependencies are in `bridge/requirements.txt`; pinned Mac build dependencies are in `packaging/macos/requirements.txt`. Platform sections contain run and packaging commands.
@@ -179,7 +187,7 @@ Preserve single-task exclusion, failure recovery, and NVS. Do not allow arbitrar
 - Two 12-line CPU draw buffers live in PSRAM, copied through a separate 12-line internal DMA tile for QSPI. Do not use those PSRAM buffers directly as the current DMA source. Keep 10 static Wi-Fi RX buffers.
 - Size status text using scaled dimensions and outlines, scale around its center, and do not restore fixed widths during snapshot refresh. The weekly page uses `Reset`; Token `k/m/b` conversion promotes before rounding to 1000 and uses 64-bit intermediates.
 - Bambu filenames use single-line ellipsis at about 24 px. Center filament/layers vertically in separate rows. Avoid clipping at the lower safe-area container and center camera placeholder scaling.
-- Deep-sleep recovery releases RTC IO before restoring touch, buttons, AXP2101, and TCA9554. Bound shared-I²C retries without permanent degradation. Evaluate Flash, PSRAM, and frame time before adding Chinese glyphs.
+- Deep-sleep recovery releases RTC IO before restoring touch, buttons, the AXP2101 and, on the original 1.75, the TCA9554. Bound shared-I²C retries without permanent degradation. Evaluate Flash, PSRAM, and frame time before adding Chinese glyphs.
 - Python uses type hints, `pathlib.Path`, bounded input, explicit exceptions, and stoppable threads. Keep C module interfaces small. JS references existing DOM elements and fully hides disabled content.
 - Search references and regress before deletion. Preserve upstream examples and required licenses. Keep temporary files under `.codex/`; never commit caches, logs, private IDE configuration, or secrets.
 

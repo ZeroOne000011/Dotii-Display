@@ -1,5 +1,12 @@
 menu "Board Support Package"
 
+    config BSP_WAVESHARE_1_75C
+        bool "Waveshare ESP32-S3-Touch-AMOLED-1.75C"
+        default n
+        help
+            Select the 1.75C reset pins, audio clock and AXP2101 power key.
+            Leave disabled for the original 1.75 with TCA9554 and microSD.
+
     config BSP_ERROR_CHECK
         bool "Enable error check in BSP"
         default y
@@ -53,6 +60,8 @@ menu "Board Support Package"
     endmenu
 
     menu "uSD card - Virtual File System"
+        depends on !BSP_WAVESHARE_1_75C
+
         config BSP_SD_FORMAT_ON_MOUNT_FAIL
             bool "Format uSD card if mounting fails"
             default n

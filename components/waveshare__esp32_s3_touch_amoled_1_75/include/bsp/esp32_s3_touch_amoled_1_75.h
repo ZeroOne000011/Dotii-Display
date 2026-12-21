@@ -25,8 +25,14 @@
 #define BSP_CAPS_AUDIO          1
 #define BSP_CAPS_AUDIO_SPEAKER  1
 #define BSP_CAPS_AUDIO_MIC      1
-#define BSP_CAPS_SDCARD         1
 #define BSP_CAPS_IMU            0
+#ifdef CONFIG_BSP_WAVESHARE_1_75C
+#define BSP_CAPS_SDCARD         0
+#define BSP_CAPS_IO_EXPANDER    0
+#else
+#define BSP_CAPS_SDCARD         1
+#define BSP_CAPS_IO_EXPANDER    1
+#endif
 
 /**************************************************************************************************
  * ESP-SparkBot-BSP pinout
@@ -37,7 +43,6 @@
 #define BSP_I2C_SDA           (GPIO_NUM_15)
 
 #define BSP_I2S_SCLK          (GPIO_NUM_9)
-#define BSP_I2S_MCLK          (GPIO_NUM_42)
 #define BSP_I2S_LCLK          (GPIO_NUM_45)
 #define BSP_I2S_DOUT          (GPIO_NUM_8)
 #define BSP_I2S_DSIN          (GPIO_NUM_10)
@@ -52,9 +57,17 @@
 #define BSP_LCD_DATA3     (GPIO_NUM_7)
 
 #define BSP_LCD_BACKLIGHT     (GPIO_NUM_NC)
+#define BSP_LCD_TOUCH_INT     (GPIO_NUM_11)
+
+#ifdef CONFIG_BSP_WAVESHARE_1_75C
+/* On the 1.75C the microSD CMD/CLK pins reset the display and touch panel. */
+#define BSP_LCD_RST           (GPIO_NUM_1)
+#define BSP_LCD_TOUCH_RST     (GPIO_NUM_2)
+#define BSP_I2S_MCLK          (GPIO_NUM_16)
+#else
 #define BSP_LCD_RST           (GPIO_NUM_39)
 #define BSP_LCD_TOUCH_RST     (GPIO_NUM_40)
-#define BSP_LCD_TOUCH_INT     (GPIO_NUM_11)
+#define BSP_I2S_MCLK          (GPIO_NUM_42)
 
 /* uSD card */
 #define BSP_SD_D0            (GPIO_NUM_3)
@@ -62,6 +75,7 @@
 #define BSP_SD_CLK           (GPIO_NUM_2)
 
 #define BSP_IO_EXPANDER_I2C_ADDRESS     (ESP_IO_EXPANDER_I2C_TCA9554_ADDRESS_000)
+#endif
 
 #define LVGL_BUFFER_HEIGHT          (CONFIG_BSP_DISPLAY_LVGL_BUF_HEIGHT)
 
@@ -204,13 +218,16 @@ esp_err_t bsp_spiffs_unmount(void);
  * fclose(f);
  * \endcode
  **************************************************************************************************/
+#if BSP_CAPS_SDCARD
 #define BSP_SD_MOUNT_POINT      CONFIG_BSP_SD_MOUNT_POINT
+#endif
 extern sdmmc_card_t *bsp_sdcard;
 
 /**
  * @brief Mount microSD card to virtual file system
  *
  * @return
+ *      - ESP_ERR_NOT_SUPPORTED on the 1.75C
  *      - ESP_OK on success
  *      - ESP_ERR_INVALID_STATE if esp_vfs_fat_sdmmc_mount was already called
  *      - ESP_ERR_NO_MEM if memory cannot be allocated
@@ -223,6 +240,7 @@ esp_err_t bsp_sdcard_mount(void);
  * @brief Unmount microSD card from virtual file system
  *
  * @return
+ *      - ESP_ERR_NOT_SUPPORTED on the 1.75C
  *      - ESP_OK on success
  *      - ESP_ERR_NOT_FOUND if the partition table does not contain FATFS partition with given label
  *      - ESP_ERR_INVALID_STATE if esp_vfs_fat_spiflash_mount was already called
@@ -239,7 +257,7 @@ esp_err_t bsp_sdcard_unmount(void);
  * @note This function will be called in `bsp_display_start()` when using LCD sub-board 2 with the resolution of 480x480.
  * @note This function will be called in `bsp_audio_init()`.
  *
- * @return Pointer to device handle or NULL when error occurred
+ * @return Pointer to device handle or NULL on the 1.75C or on error
  */
 esp_io_expander_handle_t bsp_io_expander_init(void);
 
