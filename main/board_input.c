@@ -20,7 +20,15 @@
 #define BUTTON_A_GPIO GPIO_NUM_0
 #define TOUCH_INTERRUPT_GPIO GPIO_NUM_11
 #define BUTTON_LONG_MS 800
+#if BSP_CAPS_IO_EXPANDER
 #define BUTTON_B_MASK IO_EXPANDER_PIN_NUM_4
+#else
+#define AXP2101_INTEN2 0x41
+#define AXP2101_INTSTS2 0x49
+#define AXP2101_KEY_LONG 0x04
+#define AXP2101_KEY_SHORT 0x08
+#define AXP2101_KEYS (AXP2101_KEY_LONG | AXP2101_KEY_SHORT)
+#endif
 #define AXP2101_ADDRESS 0x34
 #define AXP2101_STATUS1 0x00
 #define AXP2101_STATUS2 0x01
@@ -45,7 +53,9 @@
 
 static const char *TAG = "board_input";
 static i2c_master_dev_handle_t s_pmu;
+#if BSP_CAPS_IO_EXPANDER
 static esp_io_expander_handle_t s_expander;
+#endif
 static volatile bool s_sleep_requested;
 static volatile bool s_shutdown_requested;
 static StaticTask_t s_input_task_buffer;
@@ -135,6 +145,7 @@ static bool pmu_start(void)
 
 static bool pwr_button_start(void)
 {
+#if BSP_CAPS_IO_EXPANDER
     if (s_expander != NULL) return true;
     s_expander = bsp_io_expander_init();
     if (s_expander == NULL ||
@@ -144,6 +155,11 @@ static bool pwr_button_start(void)
         return false;
     }
     return true;
+#else
+    /* The 1.75C connects PWR to the AXP2101. Discard stale key events at startup. */
+    return pmu_update_bits(AXP2101_INTEN2, AXP2101_KEYS, AXP2101_KEYS) &&
+           pmu_write(AXP2101_INTSTS2, AXP2101_KEYS);
+#endif
 }
 
 static void call_ui(void (*handler)(void))
@@ -206,19 +222,21 @@ static void input_task(void *argument)
     };
     ESP_ERROR_CHECK(gpio_config(&button_config));
 
-    /* AXP2101 and TCA9554 share the display/touch I2C bus.  A deep-sleep
+    /* The power and input devices share the display/touch I2C bus. A deep-sleep
        wake can reach this task before every board-side device has fully
        settled, so initialization is retried instead of permanently disabling
        battery and Button B after a single transient failure. */
     (void)pmu_start();
-    (void)pwr_button_start();
+    bool pwr_ready = pwr_button_start();
 
     bool a_pressed = false;
     bool a_long_sent = false;
     int64_t a_pressed_at = 0;
+#if BSP_CAPS_IO_EXPANDER
     bool b_pressed = false;
     bool b_long_sent = false;
     int64_t b_pressed_at = 0;
+#endif
     int64_t last_pmu_read = 0;
     int64_t last_battery_read = -PMU_BATTERY_INTERVAL_MS;
     int64_t power_candidate_since = 0;
@@ -241,7 +259,7 @@ static void input_task(void *argument)
     while (true) {
         bool now_pressed = gpio_get_level(BUTTON_A_GPIO) == 0;
         int64_t now_ms = esp_timer_get_time() / 1000;
-        if ((s_pmu == NULL || s_expander == NULL) &&
+        if ((s_pmu == NULL || !pwr_ready) &&
             now_ms - last_hardware_retry >= HARDWARE_RETRY_INTERVAL_MS) {
             if (s_pmu == NULL && pmu_start()) {
                 last_pmu_read = 0;
@@ -249,8 +267,9 @@ static void input_task(void *argument)
                 first_pmu_sample = true;
                 ESP_LOGI(TAG, "AXP2101 recovered after startup retry");
             }
-            if (s_expander == NULL && pwr_button_start()) {
-                ESP_LOGI(TAG, "TCA9554 PWR key recovered after startup retry");
+            if (!pwr_ready && pwr_button_start()) {
+                pwr_ready = true;
+                ESP_LOGI(TAG, "PWR key recovered after startup retry");
             }
             last_hardware_retry = now_ms;
         }
@@ -269,7 +288,8 @@ static void input_task(void *argument)
             a_pressed = false;
         }
 
-        if (s_expander != NULL) {
+#if BSP_CAPS_IO_EXPANDER
+        if (pwr_ready) {
             uint32_t levels = 0;
             if (esp_io_expander_get_level(s_expander, BUTTON_B_MASK, &levels) == ESP_OK) {
                 /* Waveshare's conditioning circuit makes PWR/EXIO4 active high. */
@@ -290,8 +310,20 @@ static void input_task(void *argument)
                 }
             }
         }
+#endif
 
         if (s_pmu != NULL && now_ms - last_pmu_read >= PMU_STATUS_INTERVAL_MS) {
+#if !BSP_CAPS_IO_EXPANDER
+            /* INTSTS2 is write-one-to-clear. Only acknowledge observed PWR bits. */
+            uint8_t events = 0;
+            if (pwr_ready && pmu_read(AXP2101_INTSTS2, &events)) {
+                const uint8_t keys = events & AXP2101_KEYS;
+                if (keys && pmu_write(AXP2101_INTSTS2, keys)) {
+                    call_ui((keys & AXP2101_KEY_LONG) ? state_ui_button_b_long
+                                                      : state_ui_button_b_short);
+                }
+            }
+#endif
             uint8_t status1 = 0;
             uint8_t status2 = 0;
             bool publish_power = false;
