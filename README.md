@@ -29,6 +29,8 @@ Dotii 是一套由 ESP32-S3 圆形 AMOLED 桌面屏与 Windows/macOS 端“Dotii
 | 3D 打印件 | 外壳、底座、按钮等结构件 | ×5 | [模型、打印文件和装配资料](https://makerworld.com.cn/zh/models/2918764-dotii-zhuo-mian-jiao-hu-ping#profileId-3421401) |
 | 连接与网络 | 支持数据传输的 USB 线；使用 Wi-Fi 时需 2.4 GHz 网络 | 各 ×1 | — |
 
+> **使用 1.75C 的用户**请按[开发指南](开发指南.md#environment)单独编译固件。管理中心 1.2 内置的固件适用于原版 1.75，刷到 1.75C 上可能反复重启、闪黑且触摸无响应。
+
 ## 安装与首次连接
 
 ### Windows

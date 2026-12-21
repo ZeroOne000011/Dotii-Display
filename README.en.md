@@ -28,6 +28,8 @@ The current version is **1.2**. Both platforms use the same device firmware and 
 | Printed parts | Enclosure, base, buttons, and other structural parts | ×5 | [Models, print files, and assembly](https://makerworld.com.cn/zh/models/2918764-dotii-zhuo-mian-jiao-hu-ping#profileId-3421401) |
 | Connection | USB data cable; a 2.4 GHz network when using Wi-Fi | ×1 each | — |
 
+> **1.75C owners** should [build the firmware for their board](DEVELOPMENT.en.md#environment). Management Center 1.2 bundles firmware for the original 1.75. On the 1.75C it can cause repeated resets, a flashing black screen and unresponsive touch.
+
 ## Installation and first connection
 
 ### Windows
